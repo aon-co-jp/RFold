@@ -18,6 +18,17 @@ fn main() {
             let exe = std::env::current_exe().ok();
             match sub {
                 "status" => println!("{}\n({})", plugin::message(&plugin::status(&dir, plugin::PLUGIN_VERSION)), dir.display()),
+                "check-update" => match plugin::check_online() {
+                    Ok(v) => println!("Latest online: v{v} / オンライン最新: v{v}"),
+                    Err(e) => eprintln!("{e}"),
+                },
+                "install-online" => match plugin::install_online(&dir) {
+                    Ok(o) => println!("{}", o.message),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        std::process::exit(1)
+                    }
+                },
                 "install" | "install-latest" => {
                     let c = if sub == "install" { plugin::Choice::IfMissing } else { plugin::Choice::InstallLatest };
                     match plugin::ensure(&dir, plugin::PLUGIN_VERSION, exe.as_deref(), c) {
@@ -83,5 +94,5 @@ fn main() {
 }
 
 fn usage() {
-    println!("rfold plugin [status|install|install-latest]\nrfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --moe-fraction 0.95 --ctx 8192 [--mla]\nrfold index MODEL.gguf|MODEL.safetensors");
+    println!("rfold plugin [status|install|install-latest|check-update|install-online]\nrfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --moe-fraction 0.95 --ctx 8192 [--mla]\nrfold index MODEL.gguf|MODEL.safetensors");
 }
