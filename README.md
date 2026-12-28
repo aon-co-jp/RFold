@@ -13,3 +13,6 @@ Sources: DeepSeek Engram arXiv 2601.07372, mHC arXiv 2512.24880; Goto et al. Sci
 ## v0.2.0: RNumPy を同梱 / RNumPy bundled (`rfold::np`)
 **日本語**: RFold は NumPy の Rust 版(RNumPy、`rfold::np`)を中に含み、アルゴリズムは同じ配列を共有します。東芝式の分岐ソルバー(`bifurcation::sample_qubo_array`)は `np::Array` を受け取り `np::Array` を返し、層の配置(`sbm::place_layers` / `plan_tiers`)の QUBO も、この配列とソルバーを必ず通ります(以前の別ソルバーは、配列が使えないときの予備だけ)。RNumPy は float64 のみ・view なし・FFT なしの一部です(`NUMPY-MAP.md`)。速度は未測定。
 **English**: RFold now contains the Rust NumPy (RNumPy, `rfold::np`) and its algorithms share one array type: the bifurcation solver (`bifurcation::sample_qubo_array`) takes and returns `np::Array`, and the layer placement (`sbm::place_layers` / `plan_tiers`) always builds its QUBO as an array and goes through that solver (the older solver is only a fallback). RNumPy is a subset: f64 only, no views, no FFT (`NUMPY-MAP.md`). Speed is unmeasured.
+
+## 自己診断 / Self test (v0.2.1)
+`rfold selftest` — **日本語**: モデルファイルなしで、np・分岐ソルバー(全探索と比較)・max-cut・fit・モデル索引(合成 safetensors)・層配置・プラグイン(二度入れて「既に」)を確認します。動作確認のみで速度は測りません。**English**: checks np, the bifurcation solver (vs brute force), max-cut, fit, the model index (synthetic safetensors), tier placement and the plugin (second install says "already") with no model file. It proves the code runs; it does not measure speed.

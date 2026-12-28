@@ -6,3 +6,7 @@
 ## 2026-12-28 v0.2.0 (日本語 / English)
 **日本語**: RNumPy を `src/np/` に取り込み(単体の `rnumpy` と同じコード)。`bifurcation::sample_qubo_array`、`Dense::from_array/to_array` を追加。`sbm::place_layers` は配列+分岐ソルバー経由に統一。`cargo test --release` 44 件成功。再開: x3mem/aruaru-llm の同梱コピーを v0.2.0 に更新、v0.2.0 のリリース登録(exe と .sha256 を対で)、速度測定。
 **English**: RNumPy moved into `src/np/` (same code as standalone `rnumpy`). Added `bifurcation::sample_qubo_array`, `Dense::from_array/to_array`. `sbm::place_layers` now goes through arrays + the bifurcation solver. 44 tests pass. Resume: update the bundled copies in x3mem/aruaru-llm to v0.2.0, register the v0.2.0 release (exe + .sha256 together), measure speed.
+
+## 2026-12-28 v0.2.1: `rfold selftest` (日本語 / English)
+**日本語**: `src/selftest.rs` と `rfold selftest` を追加(7項目、合成データ、モデル不要)。PC での試験は `rfold selftest` を最初に実行し、NG の行を貼る。再開: x3mem/aruaru-llm の同梱コピーを v0.2.1 に揃え、`x3mem-rfold selftest` / `aruaru-llm rfold-plugin selftest` を足す。
+**English**: Added `src/selftest.rs` and `rfold selftest` (7 checks, synthetic data, no model needed). On a PC, run `rfold selftest` first and paste any NG lines. Resume: sync the bundled copies in x3mem/aruaru-llm to v0.2.1 and add `x3mem-rfold selftest` / `aruaru-llm rfold-plugin selftest`.

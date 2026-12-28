@@ -42,6 +42,7 @@ fn main() {
                 _ => usage(),
             }
         }
+        Some("selftest") => std::process::exit(rfold::selftest::print_and_code()),
         Some("fit") => {
             let i = fold::Input {
                 params_b: num(&a, "--params-b", 70.0),
