@@ -9,3 +9,7 @@ rfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --
 rfold index MODEL.gguf
 ```
 Sources: DeepSeek Engram arXiv 2601.07372, mHC arXiv 2512.24880; Goto et al. Sci. Adv. 2019/2021; llama.cpp `--n-cpu-moe`.
+
+## v0.2.0: RNumPy を同梱 / RNumPy bundled (`rfold::np`)
+**日本語**: RFold は NumPy の Rust 版(RNumPy、`rfold::np`)を中に含み、アルゴリズムは同じ配列を共有します。東芝式の分岐ソルバー(`bifurcation::sample_qubo_array`)は `np::Array` を受け取り `np::Array` を返し、層の配置(`sbm::place_layers` / `plan_tiers`)の QUBO も、この配列とソルバーを必ず通ります(以前の別ソルバーは、配列が使えないときの予備だけ)。RNumPy は float64 のみ・view なし・FFT なしの一部です(`NUMPY-MAP.md`)。速度は未測定。
+**English**: RFold now contains the Rust NumPy (RNumPy, `rfold::np`) and its algorithms share one array type: the bifurcation solver (`bifurcation::sample_qubo_array`) takes and returns `np::Array`, and the layer placement (`sbm::place_layers` / `plan_tiers`) always builds its QUBO as an array and goes through that solver (the older solver is only a fallback). RNumPy is a subset: f64 only, no views, no FFT (`NUMPY-MAP.md`). Speed is unmeasured.

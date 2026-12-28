@@ -183,7 +183,13 @@ pub fn place_layers(size: &[f64], value: &[f64], cap: f64, pair_bonus: f64, prm:
             q.add(i, j, pen * 2.0 * ai * size[j] / scale);
         }
     }
-    let (mut x, _) = solve(&q, prm);
+    // one solver, one array type: the QUBO goes through RNumPy arrays and the bifurcation solver
+    let qa = crate::np::Array::from_shape_vec(&[n, n], q.q.clone()).expect("n*n");
+    let bp = crate::bifurcation::Params { steps: prm.steps, dt: prm.dt, agents: prm.restarts.max(1) * 8, seed: prm.seed, ..Default::default() };
+    let mut x: Vec<bool> = match crate::bifurcation::sample_qubo_array(&qa, bp) {
+        Ok((a, _)) => a.as_slice().iter().map(|v| *v > 0.5).collect(),
+        Err(_) => solve(&q, prm).0,
+    };
     // repair: drop least valuable-per-size until it fits, then fill greedily
     let used = |x: &[bool]| (0..n).filter(|&i| x[i]).map(|i| size[i]).sum::<f64>();
     while used(&x) > cap {

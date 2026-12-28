@@ -89,8 +89,24 @@ fn main() {
                 }
             }
         }
+        None => interactive(),
         _ => usage(),
     }
+}
+
+/// Double-click / no arguments: install the plugin if missing, show the state in EN/JA, wait before closing.
+fn interactive() {
+    let dir = plugin::default_dir();
+    let exe = std::env::current_exe().ok();
+    println!("RFold {}\nRFold {}\n", plugin::PLUGIN_VERSION, plugin::PLUGIN_VERSION);
+    match plugin::ensure(&dir, plugin::PLUGIN_VERSION, exe.as_deref(), plugin::Choice::IfMissing) {
+        Ok(o) => println!("{}\n({})", o.message, dir.display()),
+        Err(e) => println!("install failed / 導入に失敗しました: {e}\n({})", dir.display()),
+    }
+    println!("\nCommands / コマンド: rfold plugin [status|install|install-latest|check-update|install-online]  /  rfold fit ...  /  rfold index FILE");
+    println!("\nPress Enter to close. / Enter キーで閉じます。");
+    let mut l = String::new();
+    let _ = std::io::stdin().read_line(&mut l);
 }
 
 fn usage() {

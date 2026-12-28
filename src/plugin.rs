@@ -13,7 +13,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const PLUGIN_VERSION: &str = "0.1.0";
+pub const PLUGIN_VERSION: &str = "0.2.0";
 
 pub fn default_dir() -> PathBuf {
     if let Some(h) = std::env::var_os("RFOLD_HOME") {
