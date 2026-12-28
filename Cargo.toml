@@ -1,0 +1,19 @@
+[package]
+name = "rfold"
+version = "0.1.0"
+edition = "2021"
+description = "Fold big LLMs onto few GPUs: MLA KV sizing, quantization sizing, MoE expert offload, SBM placement, Engram-style tiers, model index reader, plugin manager"
+repository = "https://github.com/aon-co-jp/RFold"
+
+[lib]
+name = "rfold"
+
+[[bin]]
+name = "rfold"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+lto = true
+strip = true

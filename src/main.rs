@@ -1,0 +1,87 @@
+//! rfold CLI. `rfold plugin status|install|install-latest`, `rfold fit ...`, `rfold index FILE`.
+use rfold::{fold, modelindex, plugin};
+use std::io::Read;
+
+fn arg(a: &[String], k: &str) -> Option<String> {
+    a.iter().position(|x| x == k).and_then(|i| a.get(i + 1).cloned())
+}
+fn num(a: &[String], k: &str, d: f64) -> f64 {
+    arg(a, k).and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    match a.first().map(String::as_str) {
+        Some("plugin") => {
+            let dir = plugin::default_dir();
+            let sub = a.get(1).map(String::as_str).unwrap_or("status");
+            let exe = std::env::current_exe().ok();
+            match sub {
+                "status" => println!("{}\n({})", plugin::message(&plugin::status(&dir, plugin::PLUGIN_VERSION)), dir.display()),
+                "install" | "install-latest" => {
+                    let c = if sub == "install" { plugin::Choice::IfMissing } else { plugin::Choice::InstallLatest };
+                    match plugin::ensure(&dir, plugin::PLUGIN_VERSION, exe.as_deref(), c) {
+                        Ok(o) => println!("{}", o.message),
+                        Err(e) => {
+                            eprintln!("install failed / 失敗: {e}");
+                            std::process::exit(1)
+                        }
+                    }
+                }
+                _ => usage(),
+            }
+        }
+        Some("fit") => {
+            let i = fold::Input {
+                params_b: num(&a, "--params-b", 70.0),
+                quant: arg(&a, "--quant").unwrap_or("Q4_K_M".into()),
+                vram_gib: num(&a, "--vram-gib", 24.0),
+                ram_gib: num(&a, "--ram-gib", 64.0),
+                layers: num(&a, "--layers", 61.0) as u64,
+                moe_expert_fraction: num(&a, "--moe-fraction", 0.0),
+                ctx: num(&a, "--ctx", 8192.0) as u64,
+                mla: if a.iter().any(|x| x == "--mla") { Some((num(&a, "--kv-rank", 512.0) as u64, num(&a, "--rope-dim", 64.0) as u64)) } else { None },
+                mha: (num(&a, "--heads", 64.0) as u64, num(&a, "--k-dim", 128.0) as u64, num(&a, "--v-dim", 128.0) as u64),
+            };
+            match fold::report(&i) {
+                Ok(r) => print!("{r}"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(2)
+                }
+            }
+        }
+        Some("index") => {
+            let Some(p) = a.get(1) else { return usage() };
+            let mut f = std::fs::File::open(p).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1)
+            });
+            let total = f.metadata().map(|m| m.len() as usize).unwrap_or(0);
+            let mut buf = Vec::new();
+            // header only: up to 256 MiB is far more than any model header
+            f.by_ref().take(256 << 20).read_to_end(&mut buf).ok();
+            match modelindex::read_index_with_len(&buf, total) {
+                Ok(t) => {
+                    let l = modelindex::layout(&t);
+                    println!("{} tensors, {} layers / テンソル{}個、層{}", t.len(), l.layers.len(), t.len(), l.layers.len());
+                    for (i, r) in l.layers.iter().enumerate() {
+                        println!("layer {i}: {} bytes", r.end - r.start);
+                    }
+                    for (n, r, lk) in l.others {
+                        println!("{n}: {} bytes{}", r.end - r.start, if lk { " (lookup)" } else { "" });
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(2)
+                }
+            }
+        }
+        _ => usage(),
+    }
+}
+
+fn usage() {
+    println!("rfold plugin [status|install|install-latest]\nrfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --moe-fraction 0.95 --ctx 8192 [--mla]\nrfold index MODEL.gguf|MODEL.safetensors");
+}
