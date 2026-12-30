@@ -313,6 +313,51 @@ pub fn max_cut(n: usize, edges: &[(usize, usize, f64)], p: Params) -> (Vec<bool>
     (side, cut)
 }
 
+/// Flips single spins while that lowers the Ising energy (-1/2 sJs - h s). Returns the new energy.
+pub fn polish<C: Coupling>(j: &C, h: &[f64], s: &mut [f64]) -> f64 {
+    let n = j.n();
+    let mut field = vec![0.0; n];
+    let mut unit = vec![0.0; n];
+    let mut column = vec![0.0; n];
+    j.matvec(s, &mut field);
+    // Bounded so that rounding noise can never loop forever.
+    for _ in 0..100 {
+        let mut changed = false;
+        for i in 0..n {
+            unit[i] = 1.0;
+            j.matvec(&unit, &mut column);
+            unit[i] = 0.0;
+            if 2.0 * s[i] * (field[i] + h[i]) - 2.0 * s[i] * s[i] * column[i] < -1e-9 {
+                s[i] = -s[i];
+                for (f, c) in field.iter_mut().zip(&column) {
+                    *f += 2.0 * s[i] * c;
+                }
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    -(0..n).map(|i| s[i] * (0.5 * field[i] + h[i])).sum::<f64>()
+}
+
+/// Control strengths tried by `tune_generalized`.
+pub const A_GRID: [f64; 6] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5];
+
+/// Finds a good A for this problem with short runs (a quarter of the agents).
+pub fn tune_generalized<C: Coupling>(j: &C, h: &[f64], p: Params) -> f64 {
+    let trial = Params { agents: (p.agents / 4).max(4), ..p };
+    let mut best = (0.0, f64::INFINITY);
+    for a in A_GRID {
+        let (_, energy) = sample_ising(j, h, Params { mode: Mode::Generalized(a), ..trial });
+        if energy < best.1 {
+            best = (a, energy);
+        }
+    }
+    best.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -43,7 +43,7 @@ mod tests {
     }
 }
 
-/// Working MLA key/value compression (arXiv 2405.04434, section 2.1) without the rotary part.
+/// Working MLA key/value compression (arXiv 2405.04434, section 2.1) with decoupled rotary keys (`attend_rope`).
 /// Matrices are row major. The cache keeps only the latent vector of each token.
 /// The weights must come from a model trained for MLA; this does not convert other models.
 pub struct Mla {
@@ -81,6 +81,10 @@ impl Mla {
     /// Attention of one head over the cached latents. The key projection is absorbed into the
     /// query, so full keys are never rebuilt; only the weighted latent is projected to a value.
     pub fn attend(&self, head: usize, query: &[f64], cache: &[Vec<f64>]) -> Vec<f64> {
+        self.weighted(head, query, cache, &[], self.d_head)
+    }
+
+    fn weighted(&self, head: usize, query: &[f64], cache: &[Vec<f64>], extra: &[f64], key_dim: usize) -> Vec<f64> {
         assert!(head < self.heads && query.len() == self.d_head && !cache.is_empty());
         let block = self.d_head * self.latent;
         let uk = &self.w_uk[head * block..(head + 1) * block];
@@ -91,8 +95,12 @@ impl Mla {
                 *out += w * qi;
             }
         }
-        let scale = 1.0 / (self.d_head as f64).sqrt();
-        let scores: Vec<f64> = cache.iter().map(|c| c.iter().zip(&q).map(|(a, b)| a * b).sum::<f64>() * scale).collect();
+        let scale = 1.0 / (key_dim as f64).sqrt();
+        let scores: Vec<f64> = cache
+            .iter()
+            .enumerate()
+            .map(|(t, c)| (c.iter().zip(&q).map(|(a, b)| a * b).sum::<f64>() + extra.get(t).copied().unwrap_or(0.0)) * scale)
+            .collect();
         let max = scores.iter().fold(f64::NEG_INFINITY, |m, s| m.max(*s));
         let weights: Vec<f64> = scores.iter().map(|s| (s - max).exp()).collect();
         let total: f64 = weights.iter().sum();
@@ -103,6 +111,70 @@ impl Mla {
             }
         }
         matvec(uv, self.latent, &mixed)
+    }
+}
+
+/// Rotary embedding in the "rotate half" layout used by DeepSeek's published models.
+pub fn rope(v: &mut [f64], position: usize, base: f64) {
+    let half = v.len() / 2;
+    for i in 0..half {
+        let angle = position as f64 / base.powf(2.0 * i as f64 / v.len() as f64);
+        let (sin, cos) = angle.sin_cos();
+        let (a, b) = (v[i], v[i + half]);
+        v[i] = a * cos - b * sin;
+        v[i + half] = b * cos + a * sin;
+    }
+}
+
+/// Decoupled RoPE (DeepSeek-V2): one short rotary key shared by all heads is cached next to the latent.
+pub struct RopeHead {
+    d_rope: usize,
+    base: f64,
+    w_kr: Vec<f64>, // d_rope x d_model
+}
+
+impl RopeHead {
+    pub fn new(d_model: usize, d_rope: usize, base: f64, w_kr: Vec<f64>) -> Result<RopeHead, String> {
+        if d_rope == 0 || d_rope % 2 != 0 || w_kr.len() != d_rope * d_model || base <= 1.0 {
+            return Err("d_rope must be even and match the matrix; base above 1".into());
+        }
+        Ok(RopeHead { d_rope, base, w_kr })
+    }
+}
+
+/// Key/value cache: latent vector and rotated rotary key per token.
+#[derive(Default)]
+pub struct Cache {
+    latent: Vec<Vec<f64>>,
+    keys: Vec<Vec<f64>>,
+}
+
+impl Cache {
+    pub fn len(&self) -> usize {
+        self.latent.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.latent.is_empty()
+    }
+}
+
+impl Mla {
+    /// Adds the next token. Its position is the cache length.
+    pub fn push(&self, rope_head: &RopeHead, cache: &mut Cache, hidden: &[f64]) {
+        let mut k = matvec(&rope_head.w_kr, self.d_model, hidden);
+        rope(&mut k, cache.len(), rope_head.base);
+        cache.latent.push(self.compress(hidden));
+        cache.keys.push(k);
+    }
+
+    /// Attention of one head for the token at the last cached position, with rotary positions.
+    /// `q_content` has d_head values, `q_rope` has d_rope values (before rotation).
+    pub fn attend_rope(&self, rope_head: &RopeHead, head: usize, q_content: &[f64], q_rope: &[f64], cache: &Cache) -> Vec<f64> {
+        assert!(!cache.is_empty() && q_rope.len() == rope_head.d_rope);
+        let mut qr = q_rope.to_vec();
+        rope(&mut qr, cache.len() - 1, rope_head.base);
+        let extra: Vec<f64> = cache.keys.iter().map(|k| k.iter().zip(&qr).map(|(a, b)| a * b).sum()).collect();
+        self.weighted(head, q_content, &cache.latent, &extra, self.d_head + rope_head.d_rope)
     }
 }
 
@@ -129,5 +201,50 @@ mod attention_tests {
             assert!((full - got[i]).abs() < 1e-12);
         }
         assert!(Mla::new(d, h, dh, l, vec![], vec![], vec![]).is_err());
+    }
+
+    #[test]
+    fn rope_keeps_length_and_depends_only_on_distance() {
+        let q = [0.3, -1.0, 2.0, 0.7];
+        let k = [1.0, 0.5, -0.2, 0.9];
+        let dot = |a: usize, b: usize| {
+            let (mut x, mut y) = (q, k);
+            rope(&mut x, a, 10000.0);
+            rope(&mut y, b, 10000.0);
+            x.iter().zip(y).map(|(a, b)| a * b).sum::<f64>()
+        };
+        assert!((dot(5, 3) - dot(102, 100)).abs() < 1e-9);
+        let mut v = q;
+        rope(&mut v, 77, 10000.0);
+        assert!((v.iter().map(|x| x * x).sum::<f64>() - q.iter().map(|x| x * x).sum::<f64>()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rope_attention_matches_the_full_computation() {
+        let (d, l, dh, dr) = (5, 2, 3, 4);
+        let fill = |n: usize, k: f64| (0..n).map(|i| ((i as f64 + 1.0) * k).sin()).collect::<Vec<f64>>();
+        let m = Mla::new(d, 1, dh, l, fill(l * d, 0.7), fill(dh * l, 1.3), fill(dh * l, 2.1)).unwrap();
+        let r = RopeHead::new(d, dr, 10000.0, fill(dr * d, 0.4)).unwrap();
+        let mut cache = Cache::default();
+        for t in 0..4 {
+            m.push(&r, &mut cache, &fill(d, 0.3 + t as f64));
+        }
+        let (qc, qr) = (fill(dh, 0.9), fill(dr, 1.7));
+        let mut rq = qr.clone();
+        rope(&mut rq, 3, 10000.0);
+        let mut e = Vec::new();
+        for t in 0..4 {
+            let key = matvec(&m.w_uk, l, &cache.latent[t]);
+            let mut kr = matvec(&r.w_kr, d, &fill(d, 0.3 + t as f64));
+            rope(&mut kr, t, 10000.0);
+            let s: f64 = key.iter().zip(&qc).chain(kr.iter().zip(&rq)).map(|(a, b)| a * b).sum();
+            e.push((s / ((dh + dr) as f64).sqrt()).exp());
+        }
+        let got = m.attend_rope(&r, 0, &qc, &qr, &cache);
+        for i in 0..dh {
+            let full: f64 = (0..4).map(|t| e[t] / e.iter().sum::<f64>() * matvec(&m.w_uv, l, &cache.latent[t])[i]).sum();
+            assert!((full - got[i]).abs() < 1e-12);
+        }
+        assert!(RopeHead::new(d, 3, 10000.0, fill(3 * d, 1.0)).is_err());
     }
 }

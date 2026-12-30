@@ -1,0 +1,18 @@
+# Daily: collect, digest and commit knowledge/digest.jsonl when it changed.
+name: knowledge
+on:
+  schedule: [{cron: '10 21 * * *'}]   # 06:10 JST
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I knowledge/learn.py
+      - run: |
+          git add knowledge/digest.jsonl
+          git diff --cached --quiet && exit 0
+          git -c user.name="MASAHIRO ISHIZUKA" -c user.email=norukia.jp@gmail.com commit -qm "knowledge: update digest"
+          git push -q
