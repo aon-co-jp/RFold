@@ -10,3 +10,7 @@
 ## 2026-12-28 v0.2.1: `rfold selftest` (日本語 / English)
 **日本語**: `src/selftest.rs` と `rfold selftest` を追加(7項目、合成データ、モデル不要)。PC での試験は `rfold selftest` を最初に実行し、NG の行を貼る。再開: x3mem/aruaru-llm の同梱コピーを v0.2.1 に揃え、`x3mem-rfold selftest` / `aruaru-llm rfold-plugin selftest` を足す。
 **English**: Added `src/selftest.rs` and `rfold selftest` (7 checks, synthetic data, no model needed). On a PC, run `rfold selftest` first and paste any NG lines. Resume: sync the bundled copies in x3mem/aruaru-llm to v0.2.1 and add `x3mem-rfold selftest` / `aruaru-llm rfold-plugin selftest`.
+
+## 2026-12-30 v0.3.0
+**日本語**: GSB・`mla::Mla`・`engram` を追加。クラウドで `cargo test --release` 51件成功(PC は Rust がなく未確認)。次: A の自動探索、MLA の RoPE、実モデルでの確認。再開: 「RFold の続き。PORTING.md の末尾を読んで」
+**English**: added GSB, `mla::Mla`, `engram`. 51 tests pass in the cloud (not run on the PC, no Rust there). Next: search A automatically, RoPE for MLA, try real models. Resume: "continue RFold, read the end of PORTING.md".

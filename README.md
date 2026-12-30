@@ -16,3 +16,8 @@ Sources: DeepSeek Engram arXiv 2601.07372, mHC arXiv 2512.24880; Goto et al. Sci
 
 ## 自己診断 / Self test (v0.2.1)
 `rfold selftest` — **日本語**: モデルファイルなしで、np・分岐ソルバー(全探索と比較)・max-cut・fit・モデル索引(合成 safetensors)・層配置・プラグイン(二度入れて「既に」)を確認します。動作確認のみで速度は測りません。**English**: checks np, the bifurcation solver (vs brute force), max-cut, fit, the model index (synthetic safetensors), tier placement and the plugin (second install says "already") with no model file. It proves the code runs; it does not measure speed.
+
+## v0.3.0: GSB・MLA の注意計算・Engram / GSB, MLA attention, Engram
+- **日本語**: `Mode::Generalized(A)`(東芝の第3世代 GSB。変数ごとの分岐パラメーター)、`mla::Mla`(KV を潜在ベクトルだけ保持して注意を計算)、`engram::Engram`(n-gram のハッシュ参照とゲート)を追加。いずれも論文の式から書いた実装で、東芝や DeepSeek のコードではありません。GSB の強さ A は問題ごとに探す必要があり、速くなるとは限りません。MLA は MLA 用に学習した重みが必要です(RoPE は未対応)。Engram は学習と畳み込みがありません。実モデルでは未確認です。
+- **English**: adds `Mode::Generalized(A)` (GSB), `mla::Mla` (attention over a latent-only KV cache) and `engram::Engram` (hashed n-gram lookup with a gate), written from the papers' equations. A needs a per-problem search; MLA needs weights trained for MLA (no RoPE yet); Engram has no training or convolution. Not tried with real models.
+- Goto, Hidaka, Tatsumura, Phys. Rev. Applied 25, 044011 (2026); DeepSeek-V2 arXiv 2405.04434; Engram arXiv 2601.07372.

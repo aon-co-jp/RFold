@@ -125,12 +125,16 @@ impl Coupling for Csr {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mode {
     /// ballistic: fast, continuous x
     Ballistic,
     /// discrete: sign(x) in the coupling term — "pseudo quantum tunnelling", higher accuracy
     Discrete,
+    /// Generalized SB ("edge of chaos", Goto et al., Phys. Rev. Applied 25, 044011, 2026):
+    /// every variable has its own bifurcation parameter; the value is the control strength A.
+    /// A = 0 is the ballistic schedule. Good A depends on the problem and needs a search.
+    Generalized(f64),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -186,11 +190,19 @@ fn one_agent<C: Coupling>(j: &C, h: &[f64], p: &Params, seed: u64) -> (Vec<f64>,
     let c0 = if sd > 0.0 { 0.5 / (sd * (n as f64).sqrt()) } else { 0.5 };
     let a0 = 1.0;
     let (mut f, mut force) = (vec![0.0; n], vec![0.0; n]);
+    // Individual bifurcation parameters, used by Generalized only.
+    let mut own = vec![a0; n];
     for step in 0..p.steps {
+        if let Mode::Generalized(a) = p.mode {
+            let left = (p.steps - step) as f64;
+            for i in 0..n {
+                own[i] -= (1.0 - a * x[i] * x[i]) * own[i] / left;
+            }
+        }
         let t = step as f64 / p.steps as f64;
         let pt = a0 * t;
         match p.mode {
-            Mode::Ballistic => f.copy_from_slice(&x),
+            Mode::Ballistic | Mode::Generalized(_) => f.copy_from_slice(&x),
             Mode::Discrete => {
                 for i in 0..n {
                     f[i] = if x[i] >= 0.0 { 1.0 } else { -1.0 };
@@ -200,7 +212,8 @@ fn one_agent<C: Coupling>(j: &C, h: &[f64], p: &Params, seed: u64) -> (Vec<f64>,
         j.matvec(&f, &mut force);
         let heat = p.heat * (1.0 - t);
         for i in 0..n {
-            let mut d = -(a0 - pt) * x[i] + c0 * (force[i] + h[i]);
+            let gap = if matches!(p.mode, Mode::Generalized(_)) { own[i] } else { a0 - pt };
+            let mut d = -gap * x[i] + c0 * (force[i] + h[i]);
             if heat > 0.0 {
                 d += r.sym(heat);
             }
@@ -335,7 +348,7 @@ mod tests {
                 }
             }
             let opt = brute_ising(&j, &h);
-            for mode in [Mode::Ballistic, Mode::Discrete] {
+            for mode in [Mode::Ballistic, Mode::Discrete, Mode::Generalized(0.2)] {
                 let p = Params { mode, agents: 64, steps: 800, seed: 3 + trial, ..Default::default() };
                 let (s, e) = sample_ising(&j, &h, p);
                 assert_eq!(s.len(), n);

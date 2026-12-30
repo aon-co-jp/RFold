@@ -5,6 +5,7 @@
 //! `np` = RNumPy (NumPy subset): the arrays that the solver, the placement and the fit all share.
 //! All numbers are formula-based estimates, not measurements.
 pub mod bifurcation;
+pub mod engram;
 pub mod fold;
 pub mod mla;
 pub mod modelindex;
