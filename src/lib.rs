@@ -15,3 +15,4 @@ pub mod plugin;
 pub mod quant;
 pub mod sbm;
 pub mod selftest;
+pub mod speed;

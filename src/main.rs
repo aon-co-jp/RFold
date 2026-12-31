@@ -63,6 +63,11 @@ fn main() {
                 }
             }
         }
+        Some("speed") => {
+            let t = |gb: &str, bw: &str, d: f64| rfold::speed::Tier { bytes_per_token: num(&a, gb, 0.0) * 1e9, bandwidth: num(&a, bw, d) * 1e9 };
+            let v = rfold::speed::tokens_per_second(&[t("--vram-gb-per-token", "--vram-bw", 900.0), t("--ram-gb-per-token", "--ram-bw", 60.0), t("--ssd-gb-per-token", "--ssd-bw", 5.0)]);
+            println!("upper bound {v:.2} tokens/s (memory reads only) / 上限 {v:.2} トークン/秒(メモリー読み出しだけの計算)");
+        }
         Some("index") => {
             let Some(p) = a.get(1) else { return usage() };
             let mut f = std::fs::File::open(p).unwrap_or_else(|e| {
@@ -111,5 +116,5 @@ fn interactive() {
 }
 
 fn usage() {
-    println!("rfold plugin [status|install|install-latest|check-update|install-online]\nrfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --moe-fraction 0.95 --ctx 8192 [--mla]\nrfold index MODEL.gguf|MODEL.safetensors");
+    println!("rfold plugin [status|install|install-latest|check-update|install-online]\nrfold fit --params-b 671 --quant Q2_K --vram-gib 24 --ram-gib 256 --layers 61 --moe-fraction 0.95 --ctx 8192 [--mla]\nrfold speed --vram-gb-per-token 2 --ram-gb-per-token 3 --ssd-gb-per-token 0 [--vram-bw 900 --ram-bw 60 --ssd-bw 5]\nrfold index MODEL.gguf|MODEL.safetensors");
 }

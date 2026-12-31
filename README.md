@@ -25,3 +25,7 @@ Sources: DeepSeek Engram arXiv 2601.07372, mHC arXiv 2512.24880; Goto et al. Sci
 ## 2026-12-30: 調整・RoPE・学習・知識 / tuning, RoPE, training, knowledge
 - **日本語**: `tune_generalized`(A の自動選択)、`polish`(仕上げの1スピン反転)、`Mla::attend_rope`、`engram::conv_fuse`・`Predictor`(表の学習)・`Knowledge`(`knowledge/digest.jsonl` を n-gram で引く。GitHub Actions が毎日更新、aruaru-db には保存しない)。測定は `cargo run --release --example measure -- ファイル...`。400点の最大カットは A=0.2 と離散型が同点(2883)。この文書類 111KB で学習した次の1バイト予測は、未学習部分で 53.6%(最頻バイトだけなら 24.2%)。言語モデルではありません。MLA は実モデルの重みでは未確認です。
 - **English**: adds automatic A, greedy polish, rotary MLA, causal convolution, a trainable predictor and a digest-backed `Knowledge` lookup (updated daily by GitHub Actions, not stored in aruaru-db). On 111 KB of this repo's text, next-byte accuracy on the unseen tail is 53.6% (24.2% for the most common byte). MLA is not verified against real model weights.
+
+## 2026-12-31: 速度の上限とエキスパート配置 / speed bound, expert placement
+- **日本語**: `speed::tokens_per_second`(VRAM/RAM/SSD の帯域から生成速度の上限)、`speed::resident_experts`(よく使うエキスパートを GPU に残す)、`speed::compressed_kv_bytes`(KV の圧縮後の大きさ)。CLI は `rfold speed`。計算上の見積もりで、実測ではありません。考え方の参考: SSD-LLaMA arXiv 2609.18110、FluxMoE arXiv 2604.02715、DeepSeek-V4 の圧縮注意。いずれも実装の移植ではありません。
+- **English**: adds a bandwidth-based decode speed upper bound, frequency-based expert residency and compressed KV size (`rfold speed`). Estimates, not measurements; ideas after SSD-LLaMA, FluxMoE and DeepSeek-V4 compressed attention, not ports of them.
